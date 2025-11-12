@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>進行チェックリスト</title>
+<style>
+  body {
+    font-family: "Segoe UI", "メイリオ", sans-serif;
+    background-color: #f7f9fb;
+    padding: 20px;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    max-width: 1200px;
+    margin: 20px auto;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+  }
+  th, td {
+    border: 1px solid #ccc;
+    padding: 6px 8px;
+    text-align: center;
+  }
+  th {
+    background-color: #d1e7dd;
+  }
+  tr:nth-child(even) {
+    background-color: #eaf4fc;
+  }
+  td.rowlabel {
+    font-weight: bold;
+    background-color: #f0f0f0;
+  }
+  input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+  }
+  input[type="number"] {
+    width: 60px;
+    padding: 4px;
+  }
+  caption {
+    caption-side: top;
+    font-weight: bold;
+    font-size: 1.3em;
+    margin-bottom: 10px;
+  }
+  td.inactive {
+    opacity: 0.4;
+  }
+  .buttons {
+    text-align: center;
+    margin-top: 10px;
+  }
+  button {
+    background-color: #4caf50;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    margin: 3px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background 0.2s;
+  }
+  button:hover {
+    background-color: #45a049;
+  }
+  button.reset-weekly {
+    background-color: #0077cc;
+  }
+  button.reset-weekly:hover {
+    background-color: #005fa3;
+  }
+  .coin-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* === 色分け === */
+  th.yellow, td.yellow { background-color: #fff8dc; } /* 薄い黄 */
+  th.red, td.red { background-color: #ffe5e5; }       /* 薄い赤 */
+  th.blue, td.blue { background-color: #e5f1ff; }     /* 薄い青 */
+  th.purple, td.purple { background-color: #f3e5ff; } /* 薄い紫 */
+</style>
+</head>
+<body>
+
+<table id="checklist">
+  <caption>進行チェックリスト</caption>
+  <thead>
+    <tr>
+      <th></th>
+      <th class="yellow">疲労度</th>
+      <th class="yellow">ギルゲ</th>
+      <th class="yellow">勝負師のコイン</th>
+      <th class="yellow">デイリー</th>
+      <th>週間</th>
+      <th class="red">魔/ストモ</th>
+      <th class="red">魔/一般</th>
+      <th class="blue">犬/ストモ</th>
+      <th class="blue">犬/一般</th>
+      <th class="purple">深/ストモ</th>
+      <th class="purple">深/一般</th>
+      <th>ヘニル/一般</th>
+      <th>ヘニル/挑戦</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<div class="buttons">
+  <button id="reset-daily">疲労度・ギルゲ・デイリーのチェックを全て外す</button>
+  <button id="reset-weekly" class="reset-weekly">週間～ヘニル/挑戦のチェックを全て外す</button>
+</div>
+
+<script>
+const rows = ["20","25","27","27-2","37","41","素材","5","50","58","19","40","11"];
+const headers = ["疲労度","ギルゲ","勝負師のコイン","デイリー","週間","魔/ストモ","魔/一般","犬/ストモ","犬/一般","深/ストモ","深/一般","ヘニル/一般","ヘニル/挑戦"];
+const storageKey = "checklistData_v7";
+
+let saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+const tableBody = document.querySelector("#checklist tbody");
+
+function saveData() {
+  localStorage.setItem(storageKey, JSON.stringify(saved));
+}
+
+// ===== テーブル生成 =====
+rows.forEach(rowLabel => {
+  const tr = document.createElement("tr");
+
+  // 左端ラベル
+  const labelCell = document.createElement("td");
+  labelCell.textContent = rowLabel;
+  labelCell.classList.add("rowlabel");
+  tr.appendChild(labelCell);
+
+  headers.forEach(header => {
+    const td = document.createElement("td");
+    const key = `${rowLabel}_${header}`;
+
+    if (header === "勝負師のコイン") {
+      const container = document.createElement("div");
+      container.classList.add("coin-container");
+
+      const input = document.createElement("input");
+      input.type = "number";
+      input.value = saved[key] || 0;
+      input.addEventListener("input", () => {
+        saved[key] = input.value;
+        saveData();
+      });
+
+      container.appendChild(input);
+      td.appendChild(container);
+    } else {
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = !!saved[key];
+      if (!checkbox.checked) td.classList.add("inactive");
+
+      // === チェック時のイベント ===
+      checkbox.addEventListener("change", () => {
+        saved[key] = checkbox.checked;
+        saveData();
+        td.classList.toggle("inactive", !checkbox.checked);
+
+        const coinKey = `${rowLabel}_勝負師のコイン`;
+        const coinInput = tr.querySelector("input[type='number']");
+
+        // ✅ デイリーにチェックで +1
+        if (header === "デイリー" && checkbox.checked) {
+          saved[coinKey] = Number(saved[coinKey] || 0) + 1;
+          coinInput.value = saved[coinKey];
+          saveData();
+        }
+
+        // ✅ 週間にチェックで +4
+        if (header === "週間" && checkbox.checked) {
+          saved[coinKey] = Number(saved[coinKey] || 0) + 4;
+          coinInput.value = saved[coinKey];
+          saveData();
+        }
+      });
+
+      td.appendChild(checkbox);
+    }
+
+    tr.appendChild(td);
+  });
+
+  tableBody.appendChild(tr);
+});
+
+// ===== リセット機能 =====
+document.getElementById("reset-daily").addEventListener("click", () => {
+  const targetHeaders = ["疲労度", "ギルゲ", "デイリー"];
+  rows.forEach(row => {
+    targetHeaders.forEach(h => {
+      const key = `${row}_${h}`;
+      saved[key] = false;
+    });
+  });
+  saveData();
+  refreshCheckboxes();
+});
+
+document.getElementById("reset-weekly").addEventListener("click", () => {
+  const targetHeaders = ["週間","魔/ストモ","魔/一般","犬/ストモ","犬/一般","深/ストモ","深/一般","ヘニル/一般","ヘニル/挑戦"];
+  rows.forEach(row => {
+    targetHeaders.forEach(h => {
+      const key = `${row}_${h}`;
+      saved[key] = false;
+    });
+  });
+  saveData();
+  refreshCheckboxes();
+});
+
+// チェックボックスの表示更新
+function refreshCheckboxes() {
+  document.querySelectorAll("#checklist tbody tr").forEach((tr, i) => {
+    const rowLabel = rows[i];
+    tr.querySelectorAll("td").forEach((td, j) => {
+      const header = headers[j - 1];
+      if (!header || header === "勝負師のコイン") return;
+      const checkbox = td.querySelector("input[type='checkbox']");
+      if (checkbox) {
+        const key = `${rowLabel}_${header}`;
+        checkbox.checked = !!saved[key];
+        td.classList.toggle("inactive", !checkbox.checked);
+      }
+    });
+  });
+}
+</script>
+
+</body>
+</html>
